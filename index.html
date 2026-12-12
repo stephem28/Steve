@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#9A8A18" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="GoalVault L." />
+  <title>KeyCee’s Goal &amp; Bill Vault — Sinking Funds &amp; Bills PWA</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="icon-192.svg" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'SF Pro Display', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    :root {
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
+      --gold-primary: #9A8A18;
+      --gold-deep: #8A7B10;
+      --bg-alabaster: #F5F4EE;
+      --ink-forest: #171C16;
+      --ink-olive: #2C3016;
+      --ink-muted: #5A6358;
+      --accent-emerald: #1F8A5B;
+      --accent-teal: #1B6B7A;
+      --accent-ochre: #C67D16;
+      --accent-crimson: #C93B3B;
+    }
+
+    body {
+      padding-left: var(--safe-left);
+      padding-right: var(--safe-right);
+      padding-bottom: calc(var(--safe-bottom) + 92px);
+      background-color: var(--bg-alabaster);
+      color: var(--ink-forest);
+    }
+
+    @media screen and (max-width: 640px) {
+      input, select, textarea { font-size: 16px !important; }
+    }
+
+    .glass-card {
+      background: linear-gradient(160deg, rgba(255,255,253,0.92) 0%, rgba(244,243,228,0.84) 100%);
+      backdrop-filter: blur(12px) saturate(140%);
+      -webkit-backdrop-filter: blur(12px) saturate(140%);
+      border: 1px solid rgba(154, 138, 24, 0.22);
+      box-shadow: 0 8px 24px -10px rgba(23, 28, 22, 0.08), inset 0 1px 0 rgba(255,255,255,0.9);
+    }
+
+    .floating-dock {
+      background: linear-gradient(135deg, rgba(255,255,252,0.52) 0%, rgba(244,243,228,0.38) 100%);
+      backdrop-filter: saturate(190%) blur(26px);
+      -webkit-backdrop-filter: saturate(190%) blur(26px);
+      border: 1px solid rgba(255, 255, 255, 0.65);
+      box-shadow: 0 14px 32px -10px rgba(23, 28, 22, 0.16), inset 0 1px 0 rgba(255,255,255,0.8);
+    }
+
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body class="font-sans antialiased min-h-screen flex flex-col">
+
+  <!-- Top Header -->
+  <header class="sticky top-0 z-30 bg-[#FFFFFD]/90 backdrop-blur-xl border-b border-[#9A8A18]/15" style="padding-top: var(--safe-top);">
+    <div class="max-w-3xl mx-auto px-4 py-2.5 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-[11px] bg-gradient-to-br from-[#9A8A18] via-[#8A7B10] to-[#1F8A5B] text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-xs">
+          GV
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-[15px] sm:text-[17px] font-bold tracking-tight text-[#171C16] truncate">
+            KeyCee’s Goal &amp; Bill Vault
+          </h1>
+          <p class="text-[11px] text-[#5A6358] truncate">Sinking Funds · Recurring Bills · Readiness</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 shrink-0">
+        <select id="currencySelect" aria-label="Currency" class="bg-[#F5F4EE] border border-[#9A8A18]/20 rounded-full px-2.5 py-1 text-xs font-semibold text-[#171C16]">
+          <option value="GH₵">GH₵</option>
+          <option value="$">$</option>
+          <option value="€">€</option>
+          <option value="£">£</option>
+        </select>
+        <button id="openGoalModalBtn" type="button" class="px-3 py-1.5 rounded-full bg-[#9A8A18] hover:bg-[#8A7B10] text-white text-xs font-semibold cursor-pointer">
+          + Goal
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Banner -->
+  <div id="statusBanner" class="hidden max-w-3xl w-full mx-auto px-4 pt-3">
+    <div id="statusBannerInner" class="rounded-2xl px-3.5 py-2.5 text-xs font-semibold flex items-center justify-between gap-2 border">
+      <span id="statusBannerText"></span>
+      <button id="closeBannerBtn" type="button" class="font-bold opacity-75 cursor-pointer">✕</button>
+    </div>
+  </div>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-3xl w-full mx-auto px-4 pt-3 space-y-3.5">
+
+    <!-- Top KPI Grid -->
+    <div class="grid grid-cols-3 gap-2.5">
+      <div class="glass-card rounded-2xl p-3 min-w-0">
+        <p class="text-[10px] font-semibold uppercase tracking-wider text-[#1F8A5B] truncate">Saved in Vaults</p>
+        <p id="kpiTotalSaved" class="mt-1 text-[15px] sm:text-lg font-bold text-[#171C16] tabular-nums truncate">GH₵0.00</p>
+        <p class="text-[10px] text-[#5A6358] truncate">Across active goals</p>
+      </div>
+      <div class="glass-card rounded-2xl p-3 min-w-0">
+        <p class="text-[10px] font-semibold uppercase tracking-wider text-[#8A7B10] truncate">Target Total</p>
+        <p id="kpiTotalTarget" class="mt-1 text-[15px] sm:text-lg font-bold text-[#171C16] tabular-nums truncate">GH₵0.00</p>
+        <p id="kpiOverallPct" class="text-[10px] text-[#5A6358] truncate">0% funded</p>
+      </div>
+      <div class="glass-card rounded-2xl p-3 min-w-0">
+        <p class="text-[10px] font-semibold uppercase tracking-wider text-[#C67D16] truncate">Bills Due (30d)</p>
+        <p id="kpiBillsDue" class="mt-1 text-[15px] sm:text-lg font-bold text-[#171C16] tabular-nums truncate">GH₵0.00</p>
+        <p id="kpiBillsCount" class="text-[10px] text-[#5A6358] truncate">0 unpaid bills</p>
+      </div>
+    </div>
+
+    <!-- TAB 1: SINKING FUND GOALS -->
+    <section id="tabPanelGoals" class="space-y-3">
+      <div class="glass-card rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-[16px] font-bold text-[#171C16]">Sinking Fund Goals</h2>
+            <p class="text-[12px] text-[#5A6358]">Tap Quick Deposit to top up a vault toward its target date</p>
+          </div>
+          <button id="seedVaultSampleBtn" type="button" class="px-3 py-1.5 rounded-full bg-[#F4F3E4] text-[#8A7B10] text-xs font-semibold cursor-pointer">
+            Sample Vaults
+          </button>
+        </div>
+        <div id="goalsListContainer" class="space-y-2.5"></div>
+      </div>
+
+      <div class="glass-card rounded-2xl p-4">
+        <div class="flex items-center justify-between mb-2">
+          <h3 class="text-[14px] font-bold text-[#171C16]">Goal Funding Progress</h3>
+          <span class="text-[11px] text-[#5A6358]">Saved vs. Target</span>
+        </div>
+        <div class="relative h-48">
+          <canvas id="goalsChartCanvas"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: RECURRING BILLS -->
+    <section id="tabPanelBills" class="hidden space-y-3">
+      <div class="glass-card rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-[16px] font-bold text-[#171C16]">Recurring Bills &amp; Commitments</h2>
+            <p class="text-[12px] text-[#5A6358]">Track monthly utilities, subscriptions, and due dates</p>
+          </div>
+          <button id="openBillModalBtn" type="button" class="px-3.5 py-1.5 rounded-full bg-[#1F8A5B] text-white text-xs font-semibold cursor-pointer">
+            + Add Bill
+          </button>
+        </div>
+        <div id="billsListContainer" class="space-y-2"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: BACKUP & EXPORT -->
+    <section id="tabPanelBackup" class="hidden space-y-3">
+      <div class="glass-card rounded-2xl p-4 space-y-3">
+        <h2 class="text-[16px] font-bold text-[#171C16]">Offline Storage &amp; Portability</h2>
+        <p class="text-[12px] text-[#5A6358]">
+          All goals and bills are saved locally in <code class="text-[#2C3016]">localStorage</code> and cached by the Service Worker for offline use on iPhone.
+        </p>
+        <div class="flex flex-wrap items-center gap-2 pt-1">
+          <button id="exportVaultJsonBtn" type="button" class="px-4 py-2 rounded-full bg-[#9A8A18] text-white text-xs font-semibold cursor-pointer">
+            Export Vault JSON
+          </button>
+          <label class="px-4 py-2 rounded-full bg-[#F4F3E4] text-[#8A7B10] text-xs font-semibold cursor-pointer">
+            Import Vault JSON
+            <input id="importVaultJsonInput" type="file" accept=".json,application/json" class="hidden" />
+          </label>
+          <button id="resetVaultBtn" type="button" class="px-4 py-2 rounded-full bg-[#C93B3B]/10 text-[#C93B3B] text-xs font-semibold cursor-pointer">
+            Clear All
+          </button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Floating Glass Bottom Dock -->
+  <nav class="fixed left-0 right-0 z-40 px-3.5 pointer-events-none" style="bottom: calc(var(--safe-bottom) + 10px);">
+    <div class="floating-dock pointer-events-auto max-w-md mx-auto grid grid-cols-3 gap-1 p-1.5 rounded-[24px]">
+      <button id="navGoalsBtn" type="button" class="py-2 px-2 rounded-[18px] bg-[#F4F3E4]/80 text-[#8A7B10] text-xs font-bold cursor-pointer">
+        Goals
+      </button>
+      <button id="navBillsBtn" type="button" class="py-2 px-2 rounded-[18px] text-[#5A6358] text-xs font-semibold cursor-pointer">
+        Bills (<span id="navBillsBadge" class="tabular-nums">0</span>)
+      </button>
+      <button id="navBackupBtn" type="button" class="py-2 px-2 rounded-[18px] text-[#5A6358] text-xs font-semibold cursor-pointer">
+        Backup
+      </button>
+    </div>
+  </nav>
+
+  <!-- Modal: Add Goal -->
+  <div id="goalModal" class="hidden fixed inset-0 z-50 bg-[#171C16]/45 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="glass-card w-full sm:max-w-md rounded-t-[26px] sm:rounded-[26px] p-5 space-y-3.5">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-[#171C16]">New Sinking Fund Goal</h3>
+        <button id="closeGoalModalBtn" type="button" class="w-8 h-8 rounded-full bg-[#F5F4EE] text-xs font-bold cursor-pointer">✕</button>
+      </div>
+      <form id="goalForm" class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-[#2C3016] mb-1">Goal Name</label>
+          <input id="goalNameInput" type="text" required placeholder="e.g., Emergency Buffer or Business Stock" class="w-full px-3.5 py-2 rounded-xl bg-white border border-[#9A8A18]/20 text-sm" />
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-xs font-semibold text-[#2C3016] mb-1">Target Amount</label>
+            <input id="goalTargetInput" type="number" step="0.01" min="1" required placeholder="5000.00" class="w-full px-3.5 py-2 rounded-xl bg-white border border-[#9A8A18]/20 text-sm font-semibold tabular-nums" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-[#2C3016] mb-1">Already Saved</label>
+            <input id="goalSavedInput" type="number" step="0.01" min="0" value="0" class="w-full px-3.5 py-2 rounded-xl bg-white border border-[#9A8A18]/20 text-sm font-semibold tabular-nums" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-[#2C3016] mb-1">Target Date</label>
+          <input id="goalDateInput" type="date" required class="w-full px-3.5 py-2 rounded-xl bg-white border border-[#9A8A18]/20 text-sm" />
+        </div>
+        <div class="flex justify-end gap-2 pt-1">
+          <button id="cancelGoalBtn" type="button" class="px-4 py-2 rounded-full bg-[#F5F4EE] text-xs font-semibold cursor-pointer">Cancel</button>
+          <button type="submit" class="px-5 py-2 rounded-full bg-[#9A8A18] text-white text-xs font-semibold cursor-pointer">Save Goal</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Add Bill -->
+  <div id="billModal" class="hidden fixed inset-0 z-50 bg-[#171C16]/45 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="glass-card w-full sm:max-w-md rounded-t-[26px] sm:rounded-[26px] p-5 space-y-3.5">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-[#171C16]">New Recurring Bill</h3>
+        <button id="closeBillModalBtn" type="button" class="w-8 h-8 rounded-full bg-[#F5F4EE] text-xs font-bold cursor-pointer">✕</button>
+      </div>
+      <form id="billForm" class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-[#2C3016] mb-1">Bill Title</label>
+          <input id="billNameInput" type="text" required placeholder="e.g., ECG Power or Internet Fiber" class="w-full px-3.5 py-2 rounded-xl bg-white border border-[#9A8A18]/20 text-sm" />
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-xs font-semibold text-[#2C3016] mb-1">Amount</label>
+            <input id="billAmountInput" type="number" step="0.01" min="0.01" required placeholder="250.00" class="w-full px-3.5 py-2 rounded-xl bg-white border border-[#9A8A18]/20 text-sm font-semibold tabular-nums" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-[#2C3016] mb-1">Due Day (1–31)</label>
+            <input id="billDueDayInput" type="number" min="1" max="31" required value="28" class="w-full px-3.5 py-2 rounded-xl bg-white border border-[#9A8A18]/20 text-sm font-semibold tabular-nums" />
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-1">
+          <button id="cancelBillBtn" type="button" class="px-4 py-2 rounded-full bg-[#F5F4EE] text-xs font-semibold cursor-pointer">Cancel</button>
+          <button type="submit" class="px-5 py-2 rounded-full bg-[#1F8A5B] text-white text-xs font-semibold cursor-pointer">Save Bill</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+      const STORAGE_KEY = 'keycee_goal_bill_vault_v1';
+      let goalsChart = null;
+
+      const sampleData = () => ({
+        currency: 'GH₵',
+        goals: [
+          { id: 'g-1', name: 'Emergency Reserve (3 Months)', target: 6000, saved: 3450, targetDate: '2027-06-30' },
+          { id: 'g-2', name: 'Equipment & Side Hustle Vault', target: 4500, saved: 1800, targetDate: '2027-04-15' },
+          { id: 'g-3', name: 'Annual Travel & Family Fund', target: 2500, saved: 950, targetDate: '2026-12-28' },
+        ],
+        bills: [
+          { id: 'b-1', name: 'Electricity & Utilities', amount: 420, dueDay: 25, paid: false },
+          { id: 'b-2', name: 'Mobile Data & Internet', amount: 180, dueDay: 20, paid: false },
+          { id: 'b-3', name: 'Cloud & Media Subscriptions', amount: 110, dueDay: 15, paid: true },
+        ],
+      });
+
+      let state = sampleData();
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && Array.isArray(parsed.goals) && Array.isArray(parsed.bills)) {
+              state = {
+                currency: parsed.currency || 'GH₵',
+                goals: parsed.goals,
+                bills: parsed.bills,
+              };
+            }
+          }
+        } catch (_) {}
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (_) {}
+      }
+
+      function fmt(n) {
+        const num = Number(n) || 0;
+        return `${state.currency}${num.toLocaleString('en-GH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      }
+
+      function esc(s) {
+        return String(s ?? '').replace(/[&<>"']/g, (m) => ({
+          '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[m]));
+      }
+
+      function showBanner(msg, tone = 'info') {
+        const wrap = document.getElementById('statusBanner');
+        const inner = document.getElementById('statusBannerInner');
+        const txt = document.getElementById('statusBannerText');
+        if (!wrap || !inner || !txt) return;
+        txt.textContent = msg;
+        inner.className = 'rounded-2xl px-3.5 py-2.5 text-xs font-semibold flex items-center justify-between gap-2 border ' +
+          (tone === 'success'
+            ? 'bg-[#1F8A5B]/12 border-[#1F8A5B]/30 text-[#156441]'
+            : tone === 'error'
+              ? 'bg-[#C93B3B]/12 border-[#C93B3B]/30 text-[#9E2424]'
+              : 'bg-[#F4F3E4] border-[#9A8A18]/30 text-[#2C3016]');
+        wrap.classList.remove('hidden');
+      }
+
+      function render() {
+        const curSel = document.getElementById('currencySelect');
+        if (curSel) curSel.value = state.currency;
+
+        const totalSaved = state.goals.reduce((s, g) => s + Number(g.saved || 0), 0);
+        const totalTarget = state.goals.reduce((s, g) => s + Number(g.target || 0), 0);
+        const pct = totalTarget > 0 ? Math.min(100, Math.round((totalSaved / totalTarget) * 100)) : 0;
+
+        const unpaidBills = state.bills.filter((b) => !b.paid);
+        const billsDueSum = unpaidBills.reduce((s, b) => s + Number(b.amount || 0), 0);
+
+        document.getElementById('kpiTotalSaved').textContent = fmt(totalSaved);
+        document.getElementById('kpiTotalTarget').textContent = fmt(totalTarget);
+        document.getElementById('kpiOverallPct').textContent = `${pct}% funded`;
+        document.getElementById('kpiBillsDue').textContent = fmt(billsDueSum);
+        document.getElementById('kpiBillsCount').textContent = `${unpaidBills.length} unpaid bills`;
+        document.getElementById('navBillsBadge').textContent = String(unpaidBills.length);
+
+        const goalsContainer = document.getElementById('goalsListContainer');
+        if (state.goals.length === 0) {
+          goalsContainer.innerHTML = '<p class="text-xs text-[#5A6358] py-4 text-center">No sinking fund goals yet. Tap + Goal to create one.</p>';
+        } else {
+          goalsContainer.innerHTML = state.goals.map((g) => {
+            const gPct = g.target > 0 ? Math.min(100, Math.round((g.saved / g.target) * 100)) : 0;
+            return `
+              <div class="rounded-2xl bg-white/80 border border-[#9A8A18]/18 p-3.5 space-y-2">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="min-w-0">
+                    <p class="text-sm font-bold text-[#171C16] truncate">${esc(g.name)}</p>
+                    <p class="text-[11px] text-[#5A6358] tabular-nums">${fmt(g.saved)} of ${fmt(g.target)} (${gPct}%) · Target ${esc(g.targetDate || 'N/A')}</p>
+                  </div>
+                  <div class="flex items-center gap-1 shrink-0">
+                    <button type="button" data-topup-goal="${esc(g.id)}" class="px-2.5 py-1 rounded-full bg-[#1F8A5B]/12 text-[#156441] text-[11px] font-bold cursor-pointer">+100</button>
+                    <button type="button" data-del-goal="${esc(g.id)}" class="px-2 py-1 rounded-full bg-[#C93B3B]/10 text-[#C93B3B] text-[11px] font-semibold cursor-pointer">✕</button>
+                  </div>
+                </div>
+                <div class="w-full h-2 rounded-full bg-[#9A8A18]/15 overflow-hidden">
+                  <div class="h-full bg-[#1F8A5B] rounded-full transition-all duration-300" style="width: ${gPct}%"></div>
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+
+        const billsContainer = document.getElementById('billsListContainer');
+        if (state.bills.length === 0) {
+          billsContainer.innerHTML = '<p class="text-xs text-[#5A6358] py-4 text-center">No recurring bills added yet.</p>';
+        } else {
+          billsContainer.innerHTML = state.bills.map((b) => `
+            <div class="rounded-2xl bg-white/80 border border-[#9A8A18]/18 p-3 flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <p class="text-sm font-semibold text-[#171C16] truncate ${b.paid ? 'line-through opacity-60' : ''}">${esc(b.name)}</p>
+                <p class="text-[11px] text-[#5A6358]">Due day ${esc(b.dueDay)} · ${b.paid ? 'Paid this cycle' : 'Upcoming'}</p>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <span class="text-sm font-bold text-[#171C16] tabular-nums">${fmt(b.amount)}</span>
+                <button type="button" data-toggle-bill="${esc(b.id)}" class="px-2.5 py-1 rounded-full text-[11px] font-semibold cursor-pointer ${
+                  b.paid ? 'bg-[#F5F4EE] text-[#5A6358]' : 'bg-[#9A8A18]/15 text-[#8A7B10]'
+                }">${b.paid ? 'Unmark' : 'Mark Paid'}</button>
+                <button type="button" data-del-bill="${esc(b.id)}" class="px-2 py-1 rounded-full bg-[#C93B3B]/10 text-[#C93B3B] text-[11px] font-semibold cursor-pointer">✕</button>
+              </div>
+            </div>
+          `).join('');
+        }
+
+        renderChart();
+      }
+
+      function renderChart() {
+        const canvas = document.getElementById('goalsChartCanvas');
+        if (!canvas || typeof Chart === 'undefined') return;
+        if (goalsChart) { goalsChart.destroy(); goalsChart = null; }
+        goalsChart = new Chart(canvas, {
+          type: 'bar',
+          data: {
+            labels: state.goals.map((g) => g.name.slice(0, 16)),
+            datasets: [
+              { label: 'Saved', data: state.goals.map((g) => Number(g.saved || 0)), backgroundColor: '#1F8A5B', borderRadius: 6 },
+              { label: 'Target', data: state.goals.map((g) => Number(g.target || 0)), backgroundColor: '#9A8A18', borderRadius: 6 },
+            ],
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 11 } } } },
+            scales: { y: { beginAtZero: true } },
+          },
+        });
+      }
+
+      function switchTab(which) {
+        const panels = {
+          goals: document.getElementById('tabPanelGoals'),
+          bills: document.getElementById('tabPanelBills'),
+          backup: document.getElementById('tabPanelBackup'),
+        };
+        const btns = {
+          goals: document.getElementById('navGoalsBtn'),
+          bills: document.getElementById('navBillsBtn'),
+          backup: document.getElementById('navBackupBtn'),
+        };
+        Object.keys(panels).forEach((k) => {
+          panels[k].classList.toggle('hidden', k !== which);
+          btns[k].className = k === which
+            ? 'py-2 px-2 rounded-[18px] bg-[#F4F3E4]/85 text-[#8A7B10] text-xs font-bold cursor-pointer'
+            : 'py-2 px-2 rounded-[18px] text-[#5A6358] text-xs font-semibold cursor-pointer';
+        });
+      }
+
+      document.addEventListener('DOMContentLoaded', () => {
+        loadState();
+        render();
+
+        if ('serviceWorker' in navigator) {
+          navigator.serviceWorker.register('./sw.js').catch(() => {});
+        }
+
+        document.getElementById('navGoalsBtn').addEventListener('click', () => switchTab('goals'));
+        document.getElementById('navBillsBtn').addEventListener('click', () => switchTab('bills'));
+        document.getElementById('navBackupBtn').addEventListener('click', () => switchTab('backup'));
+
+        document.getElementById('currencySelect').addEventListener('change', (e) => {
+          state.currency = e.target.value;
+          saveState();
+          render();
+        });
+
+        document.getElementById('openGoalModalBtn').addEventListener('click', () => {
+          document.getElementById('goalDateInput').value = '2027-06-30';
+          document.getElementById('goalModal').classList.remove('hidden');
+        });
+        document.getElementById('closeGoalModalBtn').addEventListener('click', () => document.getElementById('goalModal').classList.add('hidden'));
+        document.getElementById('cancelGoalBtn').addEventListener('click', () => document.getElementById('goalModal').classList.add('hidden'));
+
+        document.getElementById('goalForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const name = document.getElementById('goalNameInput').value.trim();
+          const target = parseFloat(document.getElementById('goalTargetInput').value);
+          const saved = parseFloat(document.getElementById('goalSavedInput').value || '0');
+          const targetDate = document.getElementById('goalDateInput').value;
+          if (!name || !(target > 0)) return;
+          state.goals.unshift({
+            id: 'g-' + Date.now(),
+            name,
+            target: Math.round(target * 100) / 100,
+            saved: Math.max(0, Math.round(saved * 100) / 100),
+            targetDate,
+          });
+          saveState();
+          document.getElementById('goalForm').reset();
+          document.getElementById('goalModal').classList.add('hidden');
+          render();
+          showBanner('Goal added to vault.', 'success');
+        });
+
+        document.getElementById('goalsListContainer').addEventListener('click', (e) => {
+          const topup = e.target.closest('[data-topup-goal]');
+          if (topup) {
+            const g = state.goals.find((x) => x.id === topup.getAttribute('data-topup-goal'));
+            if (g) {
+              g.saved = Math.min(g.target, Math.round((Number(g.saved || 0) + 100) * 100) / 100);
+              saveState();
+              render();
+              showBanner(`Added ${fmt(100)} to ${g.name}.`, 'success');
+            }
+            return;
+          }
+          const del = e.target.closest('[data-del-goal]');
+          if (del) {
+            state.goals = state.goals.filter((x) => x.id !== del.getAttribute('data-del-goal'));
+            saveState();
+            render();
+            showBanner('Goal removed.', 'info');
+          }
+        });
+
+        document.getElementById('openBillModalBtn').addEventListener('click', () => document.getElementById('billModal').classList.remove('hidden'));
+        document.getElementById('closeBillModalBtn').addEventListener('click', () => document.getElementById('billModal').classList.add('hidden'));
+        document.getElementById('cancelBillBtn').addEventListener('click', () => document.getElementById('billModal').classList.add('hidden'));
+
+        document.getElementById('billForm').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const name = document.getElementById('billNameInput').value.trim();
+          const amount = parseFloat(document.getElementById('billAmountInput').value);
+          const dueDay = parseInt(document.getElementById('billDueDayInput').value, 10);
+          if (!name || !(amount > 0)) return;
+          state.bills.unshift({
+            id: 'b-' + Date.now(),
+            name,
+            amount: Math.round(amount * 100) / 100,
+            dueDay: Math.min(31, Math.max(1, dueDay || 1)),
+            paid: false,
+          });
+          saveState();
+          document.getElementById('billForm').reset();
+          document.getElementById('billModal').classList.add('hidden');
+          render();
+          showBanner('Recurring bill saved.', 'success');
+        });
+
+        document.getElementById('billsListContainer').addEventListener('click', (e) => {
+          const tog = e.target.closest('[data-toggle-bill]');
+          if (tog) {
+            const b = state.bills.find((x) => x.id === tog.getAttribute('data-toggle-bill'));
+            if (b) {
+              b.paid = !b.paid;
+              saveState();
+              render();
+            }
+            return;
+          }
+          const del = e.target.closest('[data-del-bill]');
+          if (del) {
+            state.bills = state.bills.filter((x) => x.id !== del.getAttribute('data-del-bill'));
+            saveState();
+            render();
+            showBanner('Bill removed.', 'info');
+          }
+        });
+
+        document.getElementById('seedVaultSampleBtn').addEventListener('click', () => {
+          state = sampleData();
+          saveState();
+          render();
+          showBanner('Loaded sample sinking fund vaults and bills.', 'info');
+        });
+
+        document.getElementById('resetVaultBtn').addEventListener('click', () => {
+          state = { currency: state.currency, goals: [], bills: [] };
+          saveState();
+          render();
+          showBanner('Cleared all vault goals and bills.', 'info');
+        });
+
+        document.getElementById('exportVaultJsonBtn').addEventListener('click', () => {
+          const blob = new Blob([JSON.stringify({ app: 'KeyCee Goal & Bill Vault', version: 1, ...state }, null, 2)], { type: 'application/json' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'keycee-goal-bill-vault.json';
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+          showBanner('Vault JSON exported.', 'success');
+        });
+
+        document.getElementById('importVaultJsonInput').addEventListener('change', (e) => {
+          const f = e.target.files?.[0];
+          if (!f) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            try {
+              const p = JSON.parse(String(reader.result || '{}'));
+              if (Array.isArray(p.goals) && Array.isArray(p.bills)) {
+                state = { currency: p.currency || state.currency, goals: p.goals, bills: p.bills };
+                saveState();
+                render();
+                showBanner('Vault JSON imported.', 'success');
+              } else {
+                showBanner('Invalid Vault JSON structure.', 'error');
+              }
+            } catch (_) {
+              showBanner('Could not parse Vault JSON.', 'error');
+            } finally {
+              e.target.value = '';
+            }
+          };
+          reader.readAsText(f);
+        });
+
+        document.getElementById('closeBannerBtn').addEventListener('click', () => document.getElementById('statusBanner').classList.add('hidden'));
+      });
+    })();
+  </script>
+</body>
+</html>
